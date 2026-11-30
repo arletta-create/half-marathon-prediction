@@ -1,0 +1,9 @@
+.env
+__pycache__/
+.ipynb_checkpoints/
+mlruns/
+.vscode/
+data/
+notebooks/
+app/app_backup.py
+app/app_before_llm.py
