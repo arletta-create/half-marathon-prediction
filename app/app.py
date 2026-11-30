@@ -108,44 +108,68 @@ def extract_runner_data(user_text, api_key):
 
     return runner_data
 
+
 # Asystent AI - panel boczny
+
+def logout():
+    st.session_state.pop("openai_key", None)
+    st.session_state.pop("runner_data", None)
+    old_description_version = st.session_state.get("description_version", 0)
+
+    st.session_state.pop(
+        f"runner_description_{old_description_version}",
+        None
+    )
+
+    st.session_state["description_version"] = old_description_version + 1
+    st.session_state["form_version"] = (
+    st.session_state.get("form_version", 0) + 1
+)
+
+    old_key = st.session_state.get("key_input_version", 0)
+    st.session_state.pop(f"openai_key_input_{old_key}", None)
+
+    st.session_state["key_input_version"] = old_key + 1
+
+
 with st.sidebar:
     st.header("Asystent AI")
     st.caption("Korzystaj z własnego klucza OpenAI.")
+
+    key_version = st.session_state.get("key_input_version", 0)
 
     user_api_key = st.text_input(
         "Twój klucz OpenAI API",
         type="password",
         placeholder="Wklej swój klucz API",
-        key="openai_key_input"
-        )
+        key=f"openai_key_input_{key_version}"
+    )
 
     if st.button("Zatwierdź klucz OpenAI", use_container_width=True):
         if user_api_key.strip():
             st.session_state["openai_key"] = user_api_key.strip()
             st.success("Klucz został wprowadzony.")
         else:
-            st.warning("Najpierw wklej klucz OpenAI.")
-            st.caption("Klucz zostanie użyty po kliknięciu przycisku rozpoznawania danych.")
+            st.warning("Najpierw wklej swój klucz API.")
 
-    if st.button("Wyloguj", use_container_width=True):
-        st.session_state.pop("openai_key", None)
-        st.session_state.pop("openai_key_input", None)
-        st.session_state.pop("runner_data", None)
-        st.session_state.pop("gender_input", None)
-        st.session_state.pop("age_input", None)
-        st.session_state.pop("five_k_time_input", None)
-        st.rerun()
+    st.button(
+        "Wyloguj",
+        use_container_width=True,
+        on_click=logout
+    )
 
 # Wprowadzanie danych za pomocą opisu tekstowego
 st.header("Opowiedz nam o sobie")
+
+description_version = st.session_state.get("description_version", 0)
 
 runner_description = st.text_area(
     "Przedstaw się i opowiedz o swoim wyniku na 5 km",
     placeholder=(
         "Np. Jestem kobietą, mam 30 lat "
         "i przebiegłam 5 km w 28 minut i 45 sekund."
-    )
+    ),
+    key=f"runner_description_{description_version}"
 )
 
 extract_button = st.button("Odczytaj moje dane za pomocą AI")
@@ -165,15 +189,17 @@ if extract_button:
 
             st.session_state["runner_data"] = runner_data
 
+            form_version = st.session_state.get("form_version", 0)
+
             if runner_data.get("plec") in ["Kobieta", "Mężczyzna"]:
-                st.session_state["gender_input"] = runner_data["plec"]
+                st.session_state[f"gender_input_{form_version}"] = runner_data["plec"]
 
             if isinstance(runner_data.get("wiek"), int):
                 if 15 <= runner_data["wiek"] <= 100:
-                    st.session_state["age_input"] = runner_data["wiek"]
+                    st.session_state[f"age_input_{form_version}"] = runner_data["wiek"]
 
             if runner_data.get("czas_5km"):
-                st.session_state["five_k_time_input"] = runner_data["czas_5km"]
+                st.session_state[f"five_k_time_input_{form_version}"] = runner_data["czas_5km"]
 
             missing_fields = [
                 field
@@ -212,7 +238,7 @@ if extract_button:
 # Dane rozpoznane przez AI - wartości początkowe formularza
 runner_data = st.session_state.get("runner_data", {})
 
-gender_options = ["Kobieta", "Mężczyzna"]
+gender_options = ["Wybierz płeć", "Kobieta", "Mężczyzna"]
 
 default_gender = runner_data.get("plec")
 gender_index = (
@@ -221,10 +247,10 @@ gender_index = (
     else 0
 )
 
-default_age = runner_data.get("wiek", 35)
+default_age = runner_data.get("wiek")
 
 if not isinstance(default_age, int) or not 15 <= default_age <= 100:
-    default_age = 35
+    default_age = None
 
 default_five_k_time = runner_data.get("czas_5km") or ""
 
@@ -237,27 +263,30 @@ st.caption(
     "Dane treningowe obejmują międzyczas 5 km z półmaratonu, "
     "a nie test wykonany przed przygotowaniami."
 )
+form_version = st.session_state.get("form_version", 0)
 
-with st.form("prediction_form"):
+with st.form(f"prediction_form_{form_version}"):
     gender = st.selectbox(
-    "Płeć",
-    options=gender_options,
-    key="gender_input"
+        "Płeć",
+        options=gender_options,
+        index=gender_index,
+        key=f"gender_input_{form_version}"
     )
 
     age = st.number_input(
-    "Wiek",
-    min_value=15,
-    max_value=100,
-    key="age_input",
-    value=default_age
+        "Wiek",
+        min_value=15,
+        max_value=100,
+        value=default_age,
+        key=f"age_input_{form_version}",
+        placeholder="Wpisz swój wiek"
     )
 
     five_k_time = st.text_input(
-    "Czas testu na 5 km (MM:SS)",
-    key="five_k_time_input",
-    value=default_five_k_time,
-    placeholder="np. 25:30"
+        "Czas testu na 5 km (MM:SS)",
+        value=default_five_k_time,
+        key=f"five_k_time_input_{form_version}",
+        placeholder="np. 25:30"
     )
 
     submitted = st.form_submit_button("Przewidź czas półmaratonu")
